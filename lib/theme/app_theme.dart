@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Paleta y estilos de la fachada "StockFlow Inventario".
 /// Estética oscura/futurista con acentos neón y superficies tipo vidrio.
@@ -37,7 +36,7 @@ class AppColors {
 class AppTheme {
   static ThemeData get dark {
     final base = ThemeData.dark(useMaterial3: true);
-    final textTheme = GoogleFonts.interTextTheme(base.textTheme).apply(
+    final textTheme = base.textTheme.apply(
       bodyColor: AppColors.text,
       displayColor: AppColors.text,
     );
@@ -57,7 +56,7 @@ class AppTheme {
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.orbitron(
+        titleTextStyle: const TextStyle(
           color: AppColors.text,
           fontSize: 18,
           fontWeight: FontWeight.w700,
@@ -82,14 +81,14 @@ class AppTheme {
     );
   }
 
-  /// Fuente de títulos "tech".
+  /// Estilo de títulos "tech" (fuente del sistema, con tracking amplio).
   static TextStyle display({
     double size = 20,
     FontWeight weight = FontWeight.w700,
     Color color = AppColors.text,
     double spacing = 1.0,
   }) {
-    return GoogleFonts.orbitron(
+    return TextStyle(
       fontSize: size,
       fontWeight: weight,
       color: color,
@@ -97,16 +96,26 @@ class AppTheme {
     );
   }
 
-  /// Fuente numérica/mono para cifras.
+  /// Estilo monoespaciado para cifras (fuentes mono del sistema).
+  static const List<String> _monoFallback = [
+    'Menlo',
+    'SF Mono',
+    'Consolas',
+    'Roboto Mono',
+    'monospace',
+  ];
+
   static TextStyle mono({
     double size = 16,
     FontWeight weight = FontWeight.w600,
     Color color = AppColors.text,
   }) {
-    return GoogleFonts.jetBrainsMono(
+    return TextStyle(
       fontSize: size,
       fontWeight: weight,
       color: color,
+      letterSpacing: 0.2,
+      fontFamilyFallback: _monoFallback,
     );
   }
 }
