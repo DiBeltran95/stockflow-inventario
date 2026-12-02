@@ -40,33 +40,3 @@ jobs:
           name: StockFlow-ios-ipa
           path: dist/StockFlow-unsigned.ipa
           if-no-files-found: error
-
-  # ---------- Android: genera el .apk release ----------
-  android:
-    name: Build Android (.apk)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Dependencias
-        run: flutter pub get
-
-      - name: Compilar APK
-        run: flutter build apk --release
-
-      - name: Subir artefacto .apk
-        uses: actions/upload-artifact@v4
-        with:
-          name: StockFlow-android-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
