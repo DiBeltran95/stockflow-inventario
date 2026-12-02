@@ -21,18 +21,33 @@ jobs:
       - name: Dependencias
         run: flutter pub get
 
-      - name: Compilar iOS sin firma
-        run: flutter build ios --release --no-codesign
+      - name: Preparar build de Flutter (sin compilar Xcode)
+        run: flutter build ios --release --no-codesign --config-only
 
-      - name: Empaquetar .ipa
+      - name: Instalar Pods
+        run: pod install --project-directory=ios
+
+      - name: Archivar con xcodebuild (firma deshabilitada)
         run: |
-          cd build/ios/iphoneos
-          mkdir -p Payload
-          cp -r Runner.app Payload/Runner.app
-          zip -r -q StockFlow-unsigned.ipa Payload
-          cd -
-          mkdir -p dist
-          mv build/ios/iphoneos/StockFlow-unsigned.ipa dist/
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/Runner.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Empaquetar .ipa sin firmar
+        run: |
+          mkdir -p dist/Payload
+          cp -r build/Runner.xcarchive/Products/Applications/Runner.app dist/Payload/Runner.app
+          (cd dist && zip -r -q StockFlow-unsigned.ipa Payload && rm -rf Payload)
+          ls -lh dist
 
       - name: Subir artefacto .ipa
         uses: actions/upload-artifact@v4
