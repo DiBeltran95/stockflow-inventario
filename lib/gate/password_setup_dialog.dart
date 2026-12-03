@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../core/vault_storage.dart';
 import '../theme/app_theme.dart';
 
@@ -32,79 +33,107 @@ Future<bool?> showPasswordSetupDialog(BuildContext context) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                const Icon(Icons.vpn_key_outlined,
-                    color: AppColors.purple, size: 22),
-                const SizedBox(width: 10),
-                Text('Registrar servidor',
-                    style: AppTheme.display(size: 15)),
-              ]),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.vpn_key_outlined,
+                    color: AppColors.purple,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Text('Registrar servidor', style: AppTheme.display(size: 15)),
+                ],
+              ),
               const SizedBox(height: 6),
               const Text(
                 'Primer acceso: define una clave de acceso. No podrá recuperarse si la olvidas.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5, height: 1.4),
+                style: TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12.5,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 16),
-              _field(passCtrl, 'Clave de acceso', validator: (v) {
-                if (v == null || v.length < 4) return 'Mínimo 4 caracteres';
-                return null;
-              }),
+              _field(
+                passCtrl,
+                'Clave de acceso',
+                validator: (v) {
+                  if (v == null || v.length < 4) return 'Mínimo 4 caracteres';
+                  return null;
+                },
+              ),
               const SizedBox(height: 10),
-              _field(confirmCtrl, 'Confirmar clave', validator: (v) {
-                if (v != passCtrl.text) return 'No coincide';
-                return null;
-              }),
+              _field(
+                confirmCtrl,
+                'Confirmar clave',
+                validator: (v) {
+                  if (v != passCtrl.text) return 'No coincide';
+                  return null;
+                },
+              ),
               const SizedBox(height: 10),
-              _field(duressCtrl, 'Clave de pánico (opcional)',
-                  validator: (v) {
-                if (v != null && v.isNotEmpty && v == passCtrl.text) {
-                  return 'Debe ser distinta a la clave de acceso';
-                }
-                return null;
-              }),
+              _field(
+                duressCtrl,
+                'Clave de pánico (opcional)',
+                validator: (v) {
+                  if (v != null && v.isNotEmpty && v == passCtrl.text) {
+                    return 'Debe ser distinta a la clave de acceso';
+                  }
+                  return null;
+                },
+              ),
               const SizedBox(height: 4),
               const Text(
                 'La clave de pánico borra todo en lugar de abrir la bóveda.',
                 style: TextStyle(color: AppColors.textFaint, fontSize: 11),
               ),
               const SizedBox(height: 18),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: AppColors.border),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Cancelar',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
                     ),
-                    child: const Text('Cancelar',
-                        style: TextStyle(color: AppColors.textMuted)),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      if (!formKey.currentState!.validate()) return;
-                      await VaultStorage.instance.setPassword(passCtrl.text);
-                      if (duressCtrl.text.isNotEmpty) {
-                        await VaultStorage.instance
-                            .setDuressPassword(duressCtrl.text);
-                      }
-                      if (ctx.mounted) Navigator.of(ctx).pop(true);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.purple,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        if (!formKey.currentState!.validate()) return;
+                        await VaultStorage.instance.setPassword(passCtrl.text);
+                        if (duressCtrl.text.isNotEmpty) {
+                          await VaultStorage.instance.setDuressPassword(
+                            duressCtrl.text,
+                          );
+                        }
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.purple,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Guardar',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    child: const Text('Guardar',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
-                ),
-              ]),
+                ],
+              ),
             ],
           ),
         ),
@@ -113,8 +142,11 @@ Future<bool?> showPasswordSetupDialog(BuildContext context) {
   );
 }
 
-Widget _field(TextEditingController ctrl, String hint,
-    {String? Function(String?)? validator}) {
+Widget _field(
+  TextEditingController ctrl,
+  String hint, {
+  String? Function(String?)? validator,
+}) {
   return TextFormField(
     controller: ctrl,
     obscureText: true,

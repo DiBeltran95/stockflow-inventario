@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
 import 'models/hidden_site.dart';
 
 /// Almacenamiento seguro de la bóveda.
@@ -21,6 +23,8 @@ class VaultStorage {
   static const _kSalt = 'sync_server_salt';
   static const _kDuressHash = 'sync_backup_token';
   static const _kSites = 'sync_endpoints';
+  static const _kActive = 'sync_active_endpoint';
+  static const _kSnapshot = 'sync_cache_';
 
   // ---- Contraseña principal ----
 
@@ -72,6 +76,29 @@ class VaultStorage {
   Future<void> saveSites(List<HiddenSite> sites) async {
     await _storage.write(key: _kSites, value: HiddenSite.encodeList(sites));
   }
+
+  Future<void> updateSite(HiddenSite site) async {
+    final sites = await getSites();
+    await saveSites([for (final s in sites) s.id == site.id ? site : s]);
+  }
+
+  // ---- Sesiones separadas por sitio (ver SiteSessions) ----
+
+  Future<String?> getActiveSessionId() => _storage.read(key: _kActive);
+
+  Future<void> setActiveSessionId(String id) =>
+      _storage.write(key: _kActive, value: id);
+
+  Future<void> clearActiveSessionId() => _storage.delete(key: _kActive);
+
+  Future<String?> getSessionSnapshot(String siteId) =>
+      _storage.read(key: '$_kSnapshot$siteId');
+
+  Future<void> saveSessionSnapshot(String siteId, String data) =>
+      _storage.write(key: '$_kSnapshot$siteId', value: data);
+
+  Future<void> deleteSessionSnapshot(String siteId) =>
+      _storage.delete(key: '$_kSnapshot$siteId');
 
   // ---- Helpers ----
 

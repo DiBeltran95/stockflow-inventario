@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../core/secret_gate.dart';
 import '../theme/app_theme.dart';
 import 'widgets/glass_card.dart';
@@ -28,12 +29,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _taps = 0;
       SecretGate.instance.arm();
       HapticFeedback.mediumImpact();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        duration: Duration(milliseconds: 900),
-        backgroundColor: AppColors.surfaceHi,
-        content: Text('Modo desarrollador activado',
-            style: TextStyle(color: AppColors.textMuted)),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(milliseconds: 900),
+          backgroundColor: AppColors.surfaceHi,
+          content: Text(
+            'Modo desarrollador activado',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
+        ),
+      );
     }
   }
 
@@ -51,7 +56,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _divider(),
               _tile(Icons.person_outline, 'Usuario', 'operador@stockflow'),
               _divider(),
-              _switchTile(Icons.notifications_outlined, 'Alertas de stock', true),
+              _switchTile(
+                Icons.notifications_outlined,
+                'Alertas de stock',
+                true,
+              ),
               _divider(),
               _switchTile(Icons.dark_mode_outlined, 'Tema oscuro', true),
             ],
@@ -61,7 +70,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         GlassCard(
           child: Column(
             children: [
-              _tile(Icons.sync_alt, 'Intervalo de sincronización', 'Cada 15 min'),
+              _tile(
+                Icons.sync_alt,
+                'Intervalo de sincronización',
+                'Cada 15 min',
+              ),
               _divider(),
               _tile(Icons.storage_outlined, 'Almacenamiento usado', '48,2 MB'),
               _divider(),
@@ -77,8 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             behavior: HitTestBehavior.opaque,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Text('StockFlow Inventario · v12.4.1 (build 3480)',
-                  style: AppTheme.mono(size: 11, color: AppColors.textFaint)),
+              child: Text(
+                'StockFlow Inventario · v12.4.1 (build 3480)',
+                style: AppTheme.mono(size: 11, color: AppColors.textFaint),
+              ),
             ),
           ),
         ),
@@ -93,10 +108,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Icon(icon, color: AppColors.textMuted, size: 20),
           const SizedBox(width: 14),
-          Text(title, style: const TextStyle(color: AppColors.text, fontSize: 14)),
+          Text(
+            title,
+            style: const TextStyle(color: AppColors.text, fontSize: 14),
+          ),
           const Spacer(),
-          Text(value,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Text(
+            value,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+          ),
         ],
       ),
     );
@@ -109,7 +129,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Icon(icon, color: AppColors.textMuted, size: 20),
           const SizedBox(width: 14),
-          Text(title, style: const TextStyle(color: AppColors.text, fontSize: 14)),
+          Text(
+            title,
+            style: const TextStyle(color: AppColors.text, fontSize: 14),
+          ),
           const Spacer(),
           Switch(
             value: value,
@@ -121,5 +144,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _divider() => Divider(color: AppColors.border.withValues(alpha: 0.5), height: 1);
+  Widget _divider() =>
+      Divider(color: AppColors.border.withValues(alpha: 0.5), height: 1);
 }

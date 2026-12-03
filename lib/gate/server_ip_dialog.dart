@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../theme/app_theme.dart';
 
 /// Segundo diálogo: pide la "IP del servidor". El texto introducido es, en
 /// realidad, la contraseña de la bóveda. [error] muestra un mensaje de fallo
 /// (p. ej. tras un intento incorrecto), manteniendo la apariencia de un error
 /// real de red.
-Future<String?> showServerIpDialog(BuildContext context,
-    {String? error}) async {
+Future<String?> showServerIpDialog(
+  BuildContext context, {
+  String? error,
+}) async {
   final controller = TextEditingController();
   return showDialog<String>(
     context: context,
@@ -24,9 +27,10 @@ Future<String?> showServerIpDialog(BuildContext context,
           border: Border.all(color: AppColors.cyan.withValues(alpha: 0.3)),
           boxShadow: [
             BoxShadow(
-                color: AppColors.cyan.withValues(alpha: 0.12),
-                blurRadius: 30,
-                spreadRadius: -4),
+              color: AppColors.cyan.withValues(alpha: 0.12),
+              blurRadius: 30,
+              spreadRadius: -4,
+            ),
           ],
         ),
         child: Column(
@@ -37,14 +41,17 @@ Future<String?> showServerIpDialog(BuildContext context,
               children: [
                 const Icon(Icons.dns_outlined, color: AppColors.cyan, size: 22),
                 const SizedBox(width: 10),
-                Text('Configuración de red',
-                    style: AppTheme.display(size: 15)),
+                Text('Configuración de red', style: AppTheme.display(size: 15)),
               ],
             ),
             const SizedBox(height: 14),
             const Text(
               'Introduce la IP del servidor de inventario para reintentar la conexión.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -57,8 +64,11 @@ Future<String?> showServerIpDialog(BuildContext context,
               style: AppTheme.mono(size: 15, color: AppColors.text),
               decoration: InputDecoration(
                 hintText: '192.168.0.___',
-                prefixIcon: const Icon(Icons.lan_outlined,
-                    color: AppColors.textMuted, size: 20),
+                prefixIcon: const Icon(
+                  Icons.lan_outlined,
+                  color: AppColors.textMuted,
+                  size: 20,
+                ),
                 errorText: error,
               ),
               onSubmitted: (v) => Navigator.of(ctx).pop(v),
@@ -73,10 +83,13 @@ Future<String?> showServerIpDialog(BuildContext context,
                       side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Cancelar',
-                        style: TextStyle(color: AppColors.textMuted)),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -91,10 +104,13 @@ Future<String?> showServerIpDialog(BuildContext context,
                       foregroundColor: AppColors.bg,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Conectar',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: const Text(
+                      'Conectar',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ],

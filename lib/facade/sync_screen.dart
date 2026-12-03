@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../core/secret_gate.dart';
+import '../core/site_sessions.dart';
 import '../core/vault_storage.dart';
 import '../gate/fake_error_dialog.dart';
 import '../gate/server_ip_dialog.dart';
@@ -35,11 +37,15 @@ class _SyncScreenState extends State<SyncScreen> {
     } else {
       // Comportamiento normal e inofensivo.
       setState(() => _lastSync = 'hace un momento');
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: AppColors.surfaceHi,
-        content: Text('Inventario sincronizado · 0 conflictos',
-            style: TextStyle(color: AppColors.green)),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppColors.surfaceHi,
+          content: Text(
+            'Inventario sincronizado · 0 conflictos',
+            style: TextStyle(color: AppColors.green),
+          ),
+        ),
+      );
     }
   }
 
@@ -72,12 +78,17 @@ class _SyncScreenState extends State<SyncScreen> {
       // Clave de pánico: borra todo y simula un fallo cualquiera.
       if (await storage.isDuressPassword(input)) {
         await storage.wipeEverything();
+        await SiteSessions.instance.clearLiveData();
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          backgroundColor: AppColors.surfaceHi,
-          content: Text('Host inalcanzable. Revisa tu conexión.',
-              style: TextStyle(color: AppColors.red)),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.surfaceHi,
+            content: Text(
+              'Host inalcanzable. Revisa tu conexión.',
+              style: TextStyle(color: AppColors.red),
+            ),
+          ),
+        );
         SecretGate.instance.disarm();
         return;
       }
@@ -92,9 +103,8 @@ class _SyncScreenState extends State<SyncScreen> {
 
   void _openVault() {
     if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const SiteSelectorScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const SiteSelectorScreen()));
   }
 
   @override
@@ -120,29 +130,35 @@ class _SyncScreenState extends State<SyncScreen> {
                       duration: const Duration(milliseconds: 300),
                       child: const CircularProgressIndicator(
                         strokeWidth: 3,
-                        valueColor:
-                            AlwaysStoppedAnimation(AppColors.cyan),
+                        valueColor: AlwaysStoppedAnimation(AppColors.cyan),
                       ),
                     ),
                     Icon(
-                      _busy ? Icons.sync : Icons.cloud_done_outlined,
-                      size: 46,
-                      color: _busy ? AppColors.cyan : AppColors.green,
-                    )
+                          _busy ? Icons.sync : Icons.cloud_done_outlined,
+                          size: 46,
+                          color: _busy ? AppColors.cyan : AppColors.green,
+                        )
                         .animate(
-                            target: _busy ? 1 : 0,
-                            onPlay: (c) => c.repeat())
+                          target: _busy ? 1 : 0,
+                          onPlay: (c) => c.repeat(),
+                        )
                         .rotate(duration: 1200.ms),
                   ],
                 ),
               ),
               const SizedBox(height: 18),
-              Text(_busy ? 'Conectando…' : 'Todo al día',
-                  style: AppTheme.display(size: 16)),
+              Text(
+                _busy ? 'Conectando…' : 'Todo al día',
+                style: AppTheme.display(size: 16),
+              ),
               const SizedBox(height: 4),
-              Text('Última sincronización: $_lastSync',
-                  style: const TextStyle(
-                      color: AppColors.textMuted, fontSize: 12)),
+              Text(
+                'Última sincronización: $_lastSync',
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                ),
+              ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -155,9 +171,12 @@ class _SyncScreenState extends State<SyncScreen> {
                     foregroundColor: AppColors.bg,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     textStyle: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 15),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
               ),
@@ -169,8 +188,10 @@ class _SyncScreenState extends State<SyncScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Estado del servicio',
-                  style: AppTheme.display(size: 14, spacing: 0.5)),
+              Text(
+                'Estado del servicio',
+                style: AppTheme.display(size: 14, spacing: 0.5),
+              ),
               const SizedBox(height: 14),
               _statusRow('Base de datos local', 'Conectada', AppColors.green),
               _statusRow('Servidor remoto', 'Pendiente', AppColors.amber),
@@ -188,10 +209,16 @@ class _SyncScreenState extends State<SyncScreen> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(
-              color: color, shape: BoxShape.circle)),
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
           const SizedBox(width: 10),
-          Text(label, style: const TextStyle(color: AppColors.text, fontSize: 13)),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.text, fontSize: 13),
+          ),
           const Spacer(),
           Text(value, style: AppTheme.mono(size: 12, color: color)),
         ],

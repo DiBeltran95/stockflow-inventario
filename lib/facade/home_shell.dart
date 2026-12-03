@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_theme.dart';
 import 'widgets/glass_card.dart';
 import 'dashboard_screen.dart';
@@ -26,7 +27,11 @@ class _HomeShellState extends State<HomeShell> {
 
   static const _items = [
     (icon: Icons.dashboard_outlined, active: Icons.dashboard, label: 'Panel'),
-    (icon: Icons.inventory_2_outlined, active: Icons.inventory_2, label: 'Productos'),
+    (
+      icon: Icons.inventory_2_outlined,
+      active: Icons.inventory_2,
+      label: 'Productos',
+    ),
     (icon: Icons.sync_outlined, active: Icons.sync, label: 'Sincronizar'),
     (icon: Icons.settings_outlined, active: Icons.settings, label: 'Ajustes'),
   ];
@@ -72,8 +77,11 @@ class _NavButton extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  const _NavButton(
-      {required this.item, required this.selected, required this.onTap});
+  const _NavButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -88,26 +96,31 @@ class _NavButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             gradient: selected
-                ? LinearGradient(colors: [
-                    AppColors.cyan.withValues(alpha: 0.22),
-                    AppColors.purple.withValues(alpha: 0.22),
-                  ])
+                ? LinearGradient(
+                    colors: [
+                      AppColors.cyan.withValues(alpha: 0.22),
+                      AppColors.purple.withValues(alpha: 0.22),
+                    ],
+                  )
                 : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(selected ? item.active : item.icon,
-                  color: selected ? AppColors.cyan : AppColors.textMuted,
-                  size: 22),
+              Icon(
+                selected ? item.active : item.icon,
+                color: selected ? AppColors.cyan : AppColors.textMuted,
+                size: 22,
+              ),
               const SizedBox(height: 4),
-              Text(item.label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: selected ? AppColors.text : AppColors.textFaint,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.w400,
-                  )),
+              Text(
+                item.label,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: selected ? AppColors.text : AppColors.textFaint,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
             ],
           ),
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../theme/app_theme.dart';
 import 'fake_data.dart';
 import 'product_detail_screen.dart';
@@ -20,9 +21,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final list = kProducts
-        .where((p) =>
-            p.name.toLowerCase().contains(_query.toLowerCase()) ||
-            p.sku.toLowerCase().contains(_query.toLowerCase()))
+        .where(
+          (p) =>
+              p.name.toLowerCase().contains(_query.toLowerCase()) ||
+              p.sku.toLowerCase().contains(_query.toLowerCase()),
+        )
         .toList();
 
     return Column(
@@ -35,8 +38,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
               const Spacer(),
               GlassCard(
                 padding: const EdgeInsets.all(10),
-                child: const Icon(Icons.tune,
-                    color: AppColors.textMuted, size: 20),
+                child: const Icon(
+                  Icons.tune,
+                  color: AppColors.textMuted,
+                  size: 20,
+                ),
               ),
             ],
           ),
@@ -60,54 +66,72 @@ class _ProductsScreenState extends State<ProductsScreen> {
             itemBuilder: (context, i) {
               final p = list[i];
               return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: GlassCard(
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => ProductDetailScreen(product: p))),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: p.statusColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: GlassCard(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ProductDetailScreen(product: p),
                         ),
-                        child: Icon(p.icon, color: p.statusColor, size: 22),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p.name,
-                                style: const TextStyle(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: p.statusColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(p.icon, color: p.statusColor, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.name,
+                                  style: const TextStyle(
                                     color: AppColors.text,
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 2),
-                            Text('${p.sku} · ${p.category}',
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${p.sku} · ${p.category}',
+                                  style: AppTheme.mono(
+                                    size: 11,
+                                    color: AppColors.textFaint,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                '${p.stock} u',
                                 style: AppTheme.mono(
-                                    size: 11, color: AppColors.textFaint)),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('${p.stock} u',
-                              style: AppTheme.mono(
-                                  size: 14, color: AppColors.text)),
-                          const SizedBox(height: 2),
-                          Text(p.statusLabel,
-                              style: TextStyle(
-                                  color: p.statusColor, fontSize: 11)),
+                                  size: 14,
+                                  color: AppColors.text,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                p.statusLabel,
+                                style: TextStyle(
+                                  color: p.statusColor,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              )
+                    ),
+                  )
                   .animate()
                   .fadeIn(duration: 300.ms, delay: (i * 40).ms)
                   .slideX(begin: 0.08, end: 0);

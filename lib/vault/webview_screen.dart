@@ -1,13 +1,19 @@
+import 'dart:collection';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../core/models/hidden_site.dart';
+import '../core/site_sessions.dart';
+import '../core/vault_storage.dart';
 import '../theme/app_theme.dart';
 
-/// Visor web con sesión persistente. Las cookies (p. ej. la sesión de X) se
-/// guardan en el almacén por defecto del dispositivo y sobreviven a reinicios:
-/// - Android: almacén de cookies persistente del WebView.
-/// - iOS: `sharedCookiesEnabled` usa el almacén persistente del sistema.
+/// Visor web de un sitio de la bóveda.
+///
+/// - Cada sitio tiene su propia sesión: antes de crear el WebView se cargan
+///   sus cookies (ver [SiteSessions]).
+/// - Imágenes y video se pueden desactivar por sitio desde el menú ⚙.
+/// - Todo vive dentro de la app; nada pasa por Safari ni su historial.
 class WebViewScreen extends StatefulWidget {
   final HiddenSite site;
   const WebViewScreen({super.key, required this.site});
@@ -18,34 +24,117 @@ class WebViewScreen extends StatefulWidget {
 
 class _WebViewScreenState extends State<WebViewScreen> {
   InAppWebViewController? _controller;
+  late HiddenSite _site = widget.site;
   double _progress = 0;
+  bool _ready = false;
+  String? _error;
 
-  static final _settings = InAppWebViewSettings(
-    javaScriptEnabled: true,
-    cacheEnabled: true,
-    clearCache: false,
-    incognito: false,
-    // Android: persistencia de cookies de terceros y almacenamiento DOM.
-    thirdPartyCookiesEnabled: true,
-    domStorageEnabled: true,
-    databaseEnabled: true,
-    // iOS: usar el almacén de cookies compartido (persistente).
-    sharedCookiesEnabled: true,
-    transparentBackground: true,
-    supportZoom: true,
-    mediaPlaybackRequiresUserGesture: false,
-    allowsInlineMediaPlayback: true,
-    // El WebView de iOS se identifica sin el sufijo "Safari", y X (y otros
-    // sitios) tratan ese navegador como no compatible y no cargan. Con esto
-    // el WebView se presenta como Safari móvil.
-    applicationNameForUserAgent: 'Version/18.0 Mobile/15E148 Safari/604.1',
-    // Enlaces con target="_blank" y ventanas abiertas por JavaScript: sin
-    // esto iOS los ignora y parece que "no pasa nada" al tocarlos.
-    javaScriptCanOpenWindowsAutomatically: true,
-    supportMultipleWindows: true,
+  @override
+  void initState() {
+    super.initState();
+    SiteSessions.instance.activate(_site.id).whenComplete(() {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  // ---------- Ajustes del WebView ----------
+
+  static InAppWebViewSettings _settingsFor(HiddenSite s) =>
+      InAppWebViewSettings(
+        javaScriptEnabled: true,
+        cacheEnabled: true,
+        clearCache: false,
+        incognito: false,
+        thirdPartyCookiesEnabled: true,
+        domStorageEnabled: true,
+        databaseEnabled: true,
+        // Las cookies viven en el almacén del WebView, que es el que
+        // SiteSessions intercambia. El almacén compartido de la app las
+        // mezclaría entre sitios.
+        sharedCookiesEnabled: false,
+        transparentBackground: true,
+        supportZoom: true,
+        mediaPlaybackRequiresUserGesture: s.blockMedia,
+        allowsInlineMediaPlayback: true,
+        // El WebView de iOS se identifica sin el sufijo "Safari", y X (y otros
+        // sitios) lo tratan como navegador no compatible. Con esto se
+        // presenta como Safari móvil (solo cambia cómo se identifica).
+        applicationNameForUserAgent: 'Version/18.0 Mobile/15E148 Safari/604.1',
+        // Enlaces con target="_blank" y ventanas abiertas por JavaScript.
+        javaScriptCanOpenWindowsAutomatically: true,
+        supportMultipleWindows: true,
+        contentBlockers: _blockersFor(s),
+      );
+
+  static ContentBlocker _block(
+    String filter, [
+    List<ContentBlockerTriggerResourceType> types = const [],
+  ]) => ContentBlocker(
+    trigger: ContentBlockerTrigger(urlFilter: filter, resourceType: types),
+    action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
   );
 
-  String? _error;
+  static ContentBlocker _hide(String selector) => ContentBlocker(
+    trigger: ContentBlockerTrigger(urlFilter: '.*'),
+    action: ContentBlockerAction(
+      type: ContentBlockerActionType.CSS_DISPLAY_NONE,
+      selector: selector,
+    ),
+  );
+
+  static List<ContentBlocker> _blockersFor(HiddenSite s) => [
+    if (s.blockImages) ...[
+      _block('.*', [ContentBlockerTriggerResourceType.IMAGE]),
+      _hide('img, picture'),
+    ],
+    if (s.blockMedia) ...[
+      _block('.*', [ContentBlockerTriggerResourceType.MEDIA]),
+      // Muchos sitios bajan el video por trozos (no como "media"), así
+      // que también se bloquean los formatos de video más comunes.
+      _block(r'.*\.mp4'),
+      _block(r'.*\.m3u8'),
+      _block(r'.*\.m4s'),
+      _block(r'.*\.webm'),
+      _block(r'^https?://video\.twimg\.com/'),
+      _hide('video, audio'),
+    ],
+  ];
+
+  /// Si algo de video se cuela, se pausa y silencia en cuanto intenta sonar.
+  static const _stopMediaJs = '''
+(function () {
+  function stop(e) {
+    var m = e.target;
+    try { m.pause(); m.muted = true; m.autoplay = false; } catch (_) {}
+  }
+  document.addEventListener('play', stop, true);
+  document.addEventListener('playing', stop, true);
+})();
+''';
+
+  static List<UserScript> _scriptsFor(HiddenSite s) => [
+    if (s.blockMedia)
+      UserScript(
+        source: _stopMediaJs,
+        injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        forMainFrameOnly: false,
+      ),
+  ];
+
+  Future<void> _applyBlocking(HiddenSite updated) async {
+    setState(() => _site = updated);
+    await VaultStorage.instance.updateSite(updated);
+    final c = _controller;
+    if (c == null) return;
+    await c.setSettings(settings: _settingsFor(updated));
+    await c.removeAllUserScripts();
+    await c.addUserScripts(userScripts: _scriptsFor(updated));
+    // iOS compila las reglas de bloqueo en segundo plano.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await c.reload();
+  }
+
+  // ---------- Navegación ----------
 
   Future<bool> _handleBack() async {
     final c = _controller;
@@ -69,7 +158,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
         backgroundColor: AppColors.bg,
         appBar: AppBar(
           backgroundColor: AppColors.surface,
-          title: Text(widget.site.name, style: AppTheme.display(size: 15)),
+          title: Text(_site.name, style: AppTheme.display(size: 15)),
           leading: IconButton(
             icon: const Icon(Icons.lock_outline),
             tooltip: 'Bloquear',
@@ -80,12 +169,38 @@ class _WebViewScreenState extends State<WebViewScreen> {
               icon: const Icon(Icons.refresh),
               onPressed: () => _controller?.reload(),
             ),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.tune),
+              tooltip: 'Contenido',
+              color: AppColors.surfaceHi,
+              onSelected: (v) {
+                if (v == 'img') {
+                  _applyBlocking(
+                    _site.copyWith(blockImages: !_site.blockImages),
+                  );
+                } else if (v == 'media') {
+                  _applyBlocking(_site.copyWith(blockMedia: !_site.blockMedia));
+                }
+              },
+              itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                  value: 'img',
+                  checked: !_site.blockImages,
+                  child: const Text('Mostrar imágenes'),
+                ),
+                CheckedPopupMenuItem(
+                  value: 'media',
+                  checked: !_site.blockMedia,
+                  child: const Text('Mostrar video'),
+                ),
+              ],
+            ),
           ],
           bottom: _progress < 1
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(2),
                   child: LinearProgressIndicator(
-                    value: _progress,
+                    value: _ready ? _progress : null,
                     minHeight: 2,
                     backgroundColor: AppColors.surface,
                     valueColor: const AlwaysStoppedAnimation(AppColors.cyan),
@@ -93,47 +208,53 @@ class _WebViewScreenState extends State<WebViewScreen> {
                 )
               : null,
         ),
-        body: Stack(
-          children: [
-            InAppWebView(
-              initialUrlRequest: URLRequest(url: WebUri(widget.site.url)),
-              initialSettings: _settings,
-              onWebViewCreated: (c) => _controller = c,
-              onProgressChanged: (c, p) => setState(() => _progress = p / 100),
-              onLoadStart: (c, url) => setState(() => _error = null),
-              // Abre las ventanas nuevas (target="_blank", popups) en la
-              // misma vista en lugar de descartarlas.
-              onCreateWindow: (c, action) async {
-                final url = action.request.url;
-                if (url != null) {
-                  await c.loadUrl(urlRequest: URLRequest(url: url));
-                }
-                return false;
-              },
-              onReceivedError: (c, request, error) {
-                if (request.isForMainFrame != true) return;
-                // -999 en iOS = navegación cancelada (no es un fallo real).
-                if (error.type == WebResourceErrorType.CANCELLED) return;
-                setState(() => _error = error.description);
-              },
-              onReceivedHttpError: (c, request, response) {
-                if (request.isForMainFrame != true) return;
-                setState(
-                  () => _error =
-                      'El sitio respondió con error ${response.statusCode}',
-                );
-              },
-            ),
-            if (_error != null)
-              _ErrorPanel(
-                message: _error!,
-                onRetry: () {
-                  setState(() => _error = null);
-                  _controller?.reload();
-                },
+        body: !_ready
+            ? const SizedBox.expand()
+            : Stack(
+                children: [
+                  InAppWebView(
+                    initialUrlRequest: URLRequest(url: WebUri(_site.url)),
+                    initialSettings: _settingsFor(_site),
+                    initialUserScripts: UnmodifiableListView(
+                      _scriptsFor(_site),
+                    ),
+                    onWebViewCreated: (c) => _controller = c,
+                    onProgressChanged: (c, p) =>
+                        setState(() => _progress = p / 100),
+                    onLoadStart: (c, url) => setState(() => _error = null),
+                    // Abre las ventanas nuevas (target="_blank", popups) en
+                    // la misma vista en lugar de descartarlas.
+                    onCreateWindow: (c, action) async {
+                      final url = action.request.url;
+                      if (url != null) {
+                        await c.loadUrl(urlRequest: URLRequest(url: url));
+                      }
+                      return false;
+                    },
+                    onReceivedError: (c, request, error) {
+                      if (request.isForMainFrame != true) return;
+                      // -999 en iOS = navegación cancelada (no es un fallo).
+                      if (error.type == WebResourceErrorType.CANCELLED) return;
+                      setState(() => _error = error.description);
+                    },
+                    onReceivedHttpError: (c, request, response) {
+                      if (request.isForMainFrame != true) return;
+                      setState(
+                        () => _error =
+                            'El sitio respondió con error ${response.statusCode}',
+                      );
+                    },
+                  ),
+                  if (_error != null)
+                    _ErrorPanel(
+                      message: _error!,
+                      onRetry: () {
+                        setState(() => _error = null);
+                        _controller?.reload();
+                      },
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }

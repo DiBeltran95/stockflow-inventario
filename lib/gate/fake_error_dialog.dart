@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../theme/app_theme.dart';
 
 /// Primer diálogo: error de conexión al servidor de inventario.
@@ -20,36 +21,46 @@ Future<bool> showSyncErrorDialog(BuildContext context) async {
           border: Border.all(color: AppColors.red.withValues(alpha: 0.4)),
           boxShadow: [
             BoxShadow(
-                color: AppColors.red.withValues(alpha: 0.15),
-                blurRadius: 30,
-                spreadRadius: -4),
+              color: AppColors.red.withValues(alpha: 0.15),
+              blurRadius: 30,
+              spreadRadius: -4,
+            ),
           ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.red.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.cloud_off,
-                  color: AppColors.red, size: 32),
-            )
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.red.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.cloud_off,
+                    color: AppColors.red,
+                    size: 32,
+                  ),
+                )
                 .animate(onPlay: (c) => c.repeat(reverse: true))
                 .fadeIn()
                 .then()
                 .shimmer(duration: 1400.ms, color: AppColors.red),
             const SizedBox(height: 18),
-            Text('Error de sincronización',
-                style: AppTheme.display(size: 16, color: AppColors.text)),
+            Text(
+              'Error de sincronización',
+              style: AppTheme.display(size: 16, color: AppColors.text),
+            ),
             const SizedBox(height: 10),
             const Text(
               'No se pudo conectar con el servidor de inventario.\n'
               'Código: ERR_CONN_TIMEOUT (0x5A3).',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 13,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 22),
             Row(
@@ -61,10 +72,13 @@ Future<bool> showSyncErrorDialog(BuildContext context) async {
                       side: const BorderSide(color: AppColors.border),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Reintentar',
-                        style: TextStyle(color: AppColors.textMuted)),
+                    child: const Text(
+                      'Reintentar',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -75,10 +89,13 @@ Future<bool> showSyncErrorDialog(BuildContext context) async {
                       backgroundColor: AppColors.surfaceHi,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Configurar servidor',
-                        style: TextStyle(color: AppColors.cyan)),
+                    child: const Text(
+                      'Configurar servidor',
+                      style: TextStyle(color: AppColors.cyan),
+                    ),
                   ),
                 ),
               ],

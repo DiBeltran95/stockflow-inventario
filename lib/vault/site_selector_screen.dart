@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../core/models/hidden_site.dart';
+import '../core/site_sessions.dart';
 import '../core/vault_storage.dart';
 import '../facade/widgets/glass_card.dart';
 import '../theme/app_theme.dart';
@@ -31,9 +33,10 @@ class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
     if (sites.isEmpty) {
       sites = [
         HiddenSite(
-            id: DateTime.now().microsecondsSinceEpoch.toString(),
-            name: 'X',
-            url: 'https://x.com'),
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          name: 'X',
+          url: 'https://x.com',
+        ),
       ];
       await VaultStorage.instance.saveSites(sites);
     }
@@ -47,9 +50,45 @@ class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
 
   Future<void> _persist() => VaultStorage.instance.saveSites(_sites);
 
-  void _open(HiddenSite site) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => WebViewScreen(site: site)),
+  Future<void> _open(HiddenSite site) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => WebViewScreen(site: site)));
+    // El visor puede haber cambiado sus opciones de imágenes/video.
+    final sites = await VaultStorage.instance.getSites();
+    if (mounted) setState(() => _sites = sites);
+  }
+
+  /// Copia del sitio con sesión vacía, para entrar con otra cuenta.
+  Future<void> _duplicate(HiddenSite site) async {
+    final copy = site.copyWith(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: _nextName(site.name),
+    );
+    final i = _sites.indexWhere((s) => s.id == site.id);
+    setState(() => _sites = [..._sites]..insert(i + 1, copy));
+    await _persist();
+  }
+
+  String _nextName(String base) {
+    final root = base.replaceFirst(RegExp(r'\s+\d+$'), '');
+    var n = 2;
+    while (_sites.any((s) => s.name == '$root $n')) {
+      n++;
+    }
+    return '$root $n';
+  }
+
+  Future<void> _logout(HiddenSite site) async {
+    await SiteSessions.instance.forget(site.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: AppColors.surfaceHi,
+        content: Text(
+          'Sesión de ${site.name} cerrada',
+          style: const TextStyle(color: AppColors.text),
+        ),
+      ),
     );
   }
 
@@ -72,6 +111,7 @@ class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
   Future<void> _delete(HiddenSite site) async {
     setState(() => _sites = _sites.where((s) => s.id != site.id).toList());
     await _persist();
+    await SiteSessions.instance.forget(site.id);
   }
 
   @override
@@ -87,11 +127,16 @@ class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.lock_outline,
-                          color: AppColors.text),
+                      icon: const Icon(
+                        Icons.lock_outline,
+                        color: AppColors.text,
+                      ),
                       tooltip: 'Bloquear',
                     ),
-                    Text('Bóveda', style: AppTheme.display(size: 18, spacing: 1)),
+                    Text(
+                      'Bóveda',
+                      style: AppTheme.display(size: 18, spacing: 1),
+                    ),
                     const Spacer(),
                     IconButton(
                       onPressed: () => _addOrEdit(),
@@ -104,83 +149,128 @@ class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
               Expanded(
                 child: _loading
                     ? const Center(
-                        child: CircularProgressIndicator(
-                            color: AppColors.cyan))
+                        child: CircularProgressIndicator(color: AppColors.cyan),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                         itemCount: _sites.length,
                         itemBuilder: (context, i) {
                           final s = _sites[i];
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 12),
-                            child: GlassCard(
-                              glow: AppColors.cyan,
-                              onTap: () => _open(s),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 46,
-                                    height: 46,
-                                    decoration: BoxDecoration(
-                                      gradient: AppColors.neonGradient,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        s.name.isNotEmpty
-                                            ? s.name[0].toUpperCase()
-                                            : '?',
-                                        style: AppTheme.display(
-                                            size: 20, color: Colors.white),
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: GlassCard(
+                                  glow: AppColors.cyan,
+                                  onTap: () => _open(s),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 46,
+                                        height: 46,
+                                        decoration: BoxDecoration(
+                                          gradient: AppColors.neonGradient,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            s.name.isNotEmpty
+                                                ? s.name[0].toUpperCase()
+                                                : '?',
+                                            style: AppTheme.display(
+                                              size: 20,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(s.name,
-                                            style: const TextStyle(
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              s.name,
+                                              style: const TextStyle(
                                                 color: AppColors.text,
                                                 fontSize: 15,
-                                                fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 2),
-                                        Text(s.url,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppTheme.mono(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              [
+                                                s.url,
+                                                if (s.blockImages)
+                                                  'sin imágenes',
+                                                if (s.blockMedia) 'sin video',
+                                              ].join(' · '),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTheme.mono(
                                                 size: 11,
-                                                color: AppColors.textFaint)),
-                                      ],
-                                    ),
-                                  ),
-                                  PopupMenuButton<String>(
-                                    color: AppColors.surfaceHi,
-                                    icon: const Icon(Icons.more_vert,
-                                        color: AppColors.textMuted),
-                                    onSelected: (v) {
-                                      if (v == 'edit') _addOrEdit(s);
-                                      if (v == 'delete') _delete(s);
-                                    },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(
-                                          value: 'edit',
-                                          child: Text('Editar',
+                                                color: AppColors.textFaint,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      PopupMenuButton<String>(
+                                        color: AppColors.surfaceHi,
+                                        icon: const Icon(
+                                          Icons.more_vert,
+                                          color: AppColors.textMuted,
+                                        ),
+                                        onSelected: (v) {
+                                          if (v == 'edit') _addOrEdit(s);
+                                          if (v == 'dup') _duplicate(s);
+                                          if (v == 'logout') _logout(s);
+                                          if (v == 'delete') _delete(s);
+                                        },
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem(
+                                            value: 'edit',
+                                            child: Text(
+                                              'Editar',
                                               style: TextStyle(
-                                                  color: AppColors.text))),
-                                      PopupMenuItem(
-                                          value: 'delete',
-                                          child: Text('Eliminar',
+                                                color: AppColors.text,
+                                              ),
+                                            ),
+                                          ),
+                                          PopupMenuItem(
+                                            value: 'dup',
+                                            child: Text(
+                                              'Duplicar (otra cuenta)',
                                               style: TextStyle(
-                                                  color: AppColors.red))),
+                                                color: AppColors.text,
+                                              ),
+                                            ),
+                                          ),
+                                          PopupMenuItem(
+                                            value: 'logout',
+                                            child: Text(
+                                              'Cerrar sesión',
+                                              style: TextStyle(
+                                                color: AppColors.text,
+                                              ),
+                                            ),
+                                          ),
+                                          PopupMenuItem(
+                                            value: 'delete',
+                                            child: Text(
+                                              'Eliminar',
+                                              style: TextStyle(
+                                                color: AppColors.red,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ],
                                   ),
-                                ],
-                              ),
-                            ),
-                          )
+                                ),
+                              )
                               .animate()
                               .fadeIn(duration: 300.ms, delay: (i * 50).ms)
                               .slideY(begin: 0.1, end: 0);
@@ -204,10 +294,14 @@ class _SiteDialog extends StatefulWidget {
 }
 
 class _SiteDialogState extends State<_SiteDialog> {
-  late final TextEditingController _name =
-      TextEditingController(text: widget.existing?.name ?? '');
-  late final TextEditingController _url =
-      TextEditingController(text: widget.existing?.url ?? 'https://');
+  late final TextEditingController _name = TextEditingController(
+    text: widget.existing?.name ?? '',
+  );
+  late final TextEditingController _url = TextEditingController(
+    text: widget.existing?.url ?? 'https://',
+  );
+  late bool _images = !(widget.existing?.blockImages ?? false);
+  late bool _media = !(widget.existing?.blockMedia ?? false);
 
   @override
   Widget build(BuildContext context) {
@@ -224,8 +318,10 @@ class _SiteDialogState extends State<_SiteDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.existing == null ? 'Nuevo sitio' : 'Editar sitio',
-                style: AppTheme.display(size: 15)),
+            Text(
+              widget.existing == null ? 'Nuevo sitio' : 'Editar sitio',
+              style: AppTheme.display(size: 15),
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: _name,
@@ -239,44 +335,83 @@ class _SiteDialogState extends State<_SiteDialog> {
               style: AppTheme.mono(size: 13, color: AppColors.text),
               decoration: const InputDecoration(hintText: 'https://…'),
             ),
+            const SizedBox(height: 6),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeThumbColor: AppColors.cyan,
+              title: const Text(
+                'Mostrar imágenes',
+                style: TextStyle(color: AppColors.text),
+              ),
+              value: _images,
+              onChanged: (v) => setState(() => _images = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeThumbColor: AppColors.cyan,
+              title: const Text(
+                'Mostrar video',
+                style: TextStyle(color: AppColors.text),
+              ),
+              value: _media,
+              onChanged: (v) => setState(() => _media = v),
+            ),
+            const Text(
+              'Cada sitio guarda su propia sesión. Para otra cuenta de la '
+              'misma página, añádela otra vez o usa «Duplicar».',
+              style: TextStyle(color: AppColors.textFaint, fontSize: 11),
+            ),
             const SizedBox(height: 18),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
                   ),
-                  child: const Text('Cancelar',
-                      style: TextStyle(color: AppColors.textMuted)),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () {
-                    final name = _name.text.trim();
-                    var url = _url.text.trim();
-                    if (name.isEmpty || url.isEmpty) return;
-                    if (!url.startsWith('http')) url = 'https://$url';
-                    Navigator.of(context).pop(HiddenSite(
-                      id: widget.existing?.id ??
-                          DateTime.now().microsecondsSinceEpoch.toString(),
-                      name: name,
-                      url: url,
-                    ));
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.cyan,
-                    foregroundColor: AppColors.bg,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      final name = _name.text.trim();
+                      var url = _url.text.trim();
+                      if (name.isEmpty || url.isEmpty) return;
+                      if (!url.startsWith('http')) url = 'https://$url';
+                      Navigator.of(context).pop(
+                        HiddenSite(
+                          id:
+                              widget.existing?.id ??
+                              DateTime.now().microsecondsSinceEpoch.toString(),
+                          name: name,
+                          url: url,
+                          blockImages: !_images,
+                          blockMedia: !_media,
+                        ),
+                      );
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.cyan,
+                      foregroundColor: AppColors.bg,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text(
+                      'Guardar',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  child: const Text('Guardar',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
-              ),
-            ]),
+              ],
+            ),
           ],
         ),
       ),

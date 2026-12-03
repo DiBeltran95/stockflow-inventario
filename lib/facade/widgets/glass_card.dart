@@ -1,5 +1,7 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
+
 import '../../theme/app_theme.dart';
 
 /// Tarjeta tipo "vidrio" con borde sutil y brillo neón opcional.

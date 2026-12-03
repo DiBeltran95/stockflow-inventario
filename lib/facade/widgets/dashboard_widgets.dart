@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../../theme/app_theme.dart';
 import 'glass_card.dart';
 
@@ -44,14 +45,19 @@ class KpiTile extends StatelessWidget {
               const Spacer(),
               Row(
                 children: [
-                  Icon(deltaUp ? Icons.north_east : Icons.south_east,
-                      size: 12,
-                      color: deltaUp ? AppColors.green : AppColors.red),
+                  Icon(
+                    deltaUp ? Icons.north_east : Icons.south_east,
+                    size: 12,
+                    color: deltaUp ? AppColors.green : AppColors.red,
+                  ),
                   const SizedBox(width: 2),
-                  Text(delta,
-                      style: AppTheme.mono(
-                          size: 11,
-                          color: deltaUp ? AppColors.green : AppColors.red)),
+                  Text(
+                    delta,
+                    style: AppTheme.mono(
+                      size: 11,
+                      color: deltaUp ? AppColors.green : AppColors.red,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -59,9 +65,10 @@ class KpiTile extends StatelessWidget {
           const SizedBox(height: 12),
           Text(value, style: AppTheme.display(size: 22, spacing: 0.5)),
           const SizedBox(height: 2),
-          Text(label,
-              style: const TextStyle(
-                  color: AppColors.textMuted, fontSize: 12)),
+          Text(
+            label,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
         ],
       ),
     ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.15, end: 0);
@@ -83,11 +90,15 @@ class InventoryBarChart extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Movimientos de stock',
-                  style: AppTheme.display(size: 14, spacing: 0.5)),
+              Text(
+                'Movimientos de stock',
+                style: AppTheme.display(size: 14, spacing: 0.5),
+              ),
               const Spacer(),
-              const Text('7 días',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              const Text(
+                '7 días',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
             ],
           ),
           const SizedBox(height: 18),
@@ -101,37 +112,47 @@ class InventoryBarChart extends StatelessWidget {
                 gridData: const FlGridData(show: false),
                 titlesData: FlTitlesData(
                   leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false)),
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       getTitlesWidget: (v, _) => Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text(_days[v.toInt() % 7],
-                            style: const TextStyle(
-                                color: AppColors.textFaint, fontSize: 11)),
+                        child: Text(
+                          _days[v.toInt() % 7],
+                          style: const TextStyle(
+                            color: AppColors.textFaint,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
                 barGroups: [
                   for (var i = 0; i < _values.length; i++)
-                    BarChartGroupData(x: i, barRods: [
-                      BarChartRodData(
-                        toY: _values[i],
-                        width: 14,
-                        borderRadius: BorderRadius.circular(6),
-                        gradient: const LinearGradient(
-                          colors: [AppColors.cyan, AppColors.purple],
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: _values[i],
+                          width: 14,
+                          borderRadius: BorderRadius.circular(6),
+                          gradient: const LinearGradient(
+                            colors: [AppColors.cyan, AppColors.purple],
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                          ),
                         ),
-                      ),
-                    ]),
+                      ],
+                    ),
                 ],
               ),
             ),
