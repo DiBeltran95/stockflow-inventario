@@ -29,6 +29,10 @@ jobs:
 
       - name: Archivar con xcodebuild (firma deshabilitada)
         run: |
+          set -o pipefail
+          # Si falla, las líneas de error se publican como anotaciones del
+          # run para poder leerlas sin descargar el log completo.
+          trap 'grep -E "error:|Error \(|fatal error|Failed to build|Command .* failed" build.log | sort -u | head -40 | sed "s/^/::error::/"' ERR
           xcodebuild \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
@@ -40,7 +44,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_ENTITLEMENTS="" \
-            DEVELOPMENT_TEAM=""
+            DEVELOPMENT_TEAM="" 2>&1 | tee build.log
 
       - name: Empaquetar .ipa sin firmar
         run: |
