@@ -5,11 +5,25 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+# Un push nuevo cancela el build anterior que siga en cola o en curso, para
+# que no se acumulen builds esperando máquina.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # ---------- iOS: genera un .ipa SIN FIRMAR (para sideload) ----------
+  # Se lanza en dos tipos de Mac a la vez: las Apple Silicon (macos-latest)
+  # suelen tener cola larga por falta de capacidad. Basta con que termine
+  # uno; los dos generan el mismo .ipa.
   ios:
-    name: Build iOS (.ipa sin firmar)
-    runs-on: macos-latest
+    name: Build iOS (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
@@ -56,6 +70,6 @@ jobs:
       - name: Subir artefacto .ipa
         uses: actions/upload-artifact@v4
         with:
-          name: StockFlow-ios-ipa
+          name: StockFlow-ios-ipa-${{ matrix.runner }}
           path: dist/StockFlow-unsigned.ipa
           if-no-files-found: error
