@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import 'models/hidden_site.dart';
 import 'vault_storage.dart';
 
 /// Sesiones separadas por sitio de la bóveda.
@@ -10,39 +11,58 @@ import 'vault_storage.dart';
 /// el paquete no permite crear almacenes independientes. Para que cada sitio
 /// guardado (p. ej. dos cuentas de X) tenga su propia sesión, se guarda una
 /// copia de las cookies de cada sitio en el Keychain y se intercambian al
-/// abrirlo:
+/// abrirlo.
 ///
-/// 1. Si el sitio que se abre ya es el activo, no se toca nada.
-/// 2. Si no, se guardan las cookies vivas en la copia del sitio activo, se
-///    borran todos los datos web (cookies, localStorage, caché…) y se
-///    restauran las cookies guardadas del sitio que se abre.
-///
-/// Solo hay un WebView abierto a la vez, así que el intercambio es seguro.
+/// La copia se actualiza mientras se navega ([saveActive]: al cargar páginas,
+/// cada minuto, al salir del sitio y al pasar la app a segundo plano). Así no
+/// depende de que iOS haya grabado las cookies del WebView en disco antes de
+/// cerrar la app, que era lo que hacía perder la sesión.
 class SiteSessions {
   SiteSessions._();
   static final SiteSessions instance = SiteSessions._();
 
   final _cookies = CookieManager.instance();
 
-  /// Prepara el almacén web para [siteId]. Llamar antes de crear el WebView.
-  Future<void> activate(String siteId) async {
+  /// Prepara el almacén web para [site]. Llamar antes de crear el WebView.
+  Future<void> activate(HiddenSite site) async {
     final storage = VaultStorage.instance;
     final active = await storage.getActiveSessionId();
-    if (active == siteId) return;
+    final saved = await storage.getSessionSnapshot(site.id);
 
     if (active == null) {
-      // Primera vez con sesiones separadas: lo que ya hay en el almacén
-      // (p. ej. una sesión de X iniciada antes de esta versión) se queda con
-      // el sitio que se abre, en vez de perderse.
-      await storage.setActiveSessionId(siteId);
+      // Primera vez con sesiones separadas: lo que ya hay en el almacén se
+      // queda con el sitio que se abre, en vez de perderse.
+      await storage.setActiveSessionId(site.id);
+      await saveActive(site.id);
       return;
     }
 
-    await storage.saveSessionSnapshot(active, await _snapshot());
+    if (active == site.id) {
+      // El almacén ya es de este sitio. Si iOS perdió sus cookies (app
+      // cerrada antes de grabarlas), se recuperan de la copia.
+      if (saved != null && !await _hasCookiesFor(site.url)) {
+        await clearLiveData();
+        await _restore(saved);
+      }
+      return;
+    }
+
+    // Cambio de sitio: guardar el que estaba activo (si el almacén tiene
+    // algo; si está vacío se conserva su última copia buena).
+    await saveActive(active);
     await clearLiveData();
-    final saved = await storage.getSessionSnapshot(siteId);
     if (saved != null) await _restore(saved);
-    await storage.setActiveSessionId(siteId);
+    await storage.setActiveSessionId(site.id);
+  }
+
+  /// Guarda las cookies vivas como copia de [siteId], solo si es el sitio
+  /// activo y el almacén no está vacío (para no pisar una copia buena).
+  Future<void> saveActive(String siteId) async {
+    final storage = VaultStorage.instance;
+    if (await storage.getActiveSessionId() != siteId) return;
+    final list = await _cookies.getAllCookies();
+    if (list.isEmpty) return;
+    await storage.saveSessionSnapshot(siteId, _encode(list));
   }
 
   /// Cierra la sesión de un sitio: borra su copia y, si está activo, los
@@ -69,21 +89,28 @@ class SiteSessions {
     }
   }
 
-  Future<String> _snapshot() async {
+  Future<bool> _hasCookiesFor(String url) async {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isEmpty) return false;
     final list = await _cookies.getAllCookies();
-    return jsonEncode([
-      for (final c in list)
-        {
-          'n': c.name,
-          'v': c.value?.toString() ?? '',
-          'd': c.domain,
-          'p': c.path ?? '/',
-          'e': c.expiresDate,
-          's': c.isSecure,
-          'h': c.isHttpOnly,
-        },
-    ]);
+    return list.any((c) {
+      final d = (c.domain ?? '').replaceFirst(RegExp(r'^\.'), '');
+      return d.isNotEmpty && (host == d || host.endsWith('.$d'));
+    });
   }
+
+  String _encode(List<Cookie> list) => jsonEncode([
+    for (final c in list)
+      {
+        'n': c.name,
+        'v': c.value?.toString() ?? '',
+        'd': c.domain,
+        'p': c.path ?? '/',
+        'e': c.expiresDate,
+        's': c.isSecure,
+        'h': c.isHttpOnly,
+      },
+  ]);
 
   Future<void> _restore(String raw) async {
     final List<dynamic> list;

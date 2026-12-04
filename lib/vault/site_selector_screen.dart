@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:screen_protector/screen_protector.dart';
 
 import '../core/models/hidden_site.dart';
 import '../core/site_sessions.dart';
@@ -20,11 +21,47 @@ class SiteSelectorScreen extends StatefulWidget {
 class _SiteSelectorScreenState extends State<SiteSelectorScreen> {
   List<HiddenSite> _sites = [];
   bool _loading = true;
+  late final AppLifecycleListener _life;
+  bool _locked = false;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _protect(true);
+    // Salir de la app (inicio, otra app) o bloquear el teléfono cierra la
+    // bóveda: al volver se ve la app de inventario, no el navegador.
+    _life = AppLifecycleListener(onHide: _lockVault, onPause: _lockVault);
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    _protect(false);
+    super.dispose();
+  }
+
+  /// Mientras la bóveda está abierta:
+  /// - las capturas y grabaciones de pantalla salen en negro;
+  /// - en el selector de apps se ve una pantalla lisa en vez del contenido.
+  Future<void> _protect(bool on) async {
+    try {
+      if (on) {
+        await ScreenProtector.preventScreenshotOn();
+        await ScreenProtector.protectDataLeakageWithColor(AppColors.bg);
+      } else {
+        await ScreenProtector.preventScreenshotOff();
+        await ScreenProtector.protectDataLeakageWithColorOff();
+      }
+    } catch (_) {
+      // Plataforma sin soporte: la bóveda funciona igual.
+    }
+  }
+
+  void _lockVault() {
+    if (_locked || !mounted) return;
+    _locked = true;
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Future<void> _load() async {

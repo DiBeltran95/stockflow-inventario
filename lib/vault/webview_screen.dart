@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
@@ -28,13 +29,39 @@ class _WebViewScreenState extends State<WebViewScreen> {
   double _progress = 0;
   bool _ready = false;
   String? _error;
+  Timer? _saveTimer;
+  late final AppLifecycleListener _life;
+  DateTime _lastSave = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
-    SiteSessions.instance.activate(_site.id).whenComplete(() {
+    SiteSessions.instance.activate(_site).whenComplete(() {
       if (mounted) setState(() => _ready = true);
     });
+    // La copia de la sesión se mantiene al día mientras se navega.
+    _saveTimer = Timer.periodic(const Duration(minutes: 1), (_) => _save());
+    // Antes de que la app pase a segundo plano o se bloquee el teléfono.
+    _life = AppLifecycleListener(onInactive: _save);
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    _life.dispose();
+    // Al salir del sitio (bloquear, atrás o bloqueo automático).
+    unawaited(SiteSessions.instance.saveActive(_site.id));
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_ready) return;
+    _lastSave = DateTime.now();
+    await SiteSessions.instance.saveActive(_site.id);
+  }
+
+  void _saveThrottled() {
+    if (DateTime.now().difference(_lastSave).inSeconds >= 20) _save();
   }
 
   // ---------- Ajustes del WebView ----------
@@ -63,6 +90,10 @@ class _WebViewScreenState extends State<WebViewScreen> {
         // Enlaces con target="_blank" y ventanas abiertas por JavaScript.
         javaScriptCanOpenWindowsAutomatically: true,
         supportMultipleWindows: true,
+        // Sin menú de mantener pulsado (Guardar imagen, Compartir, Copiar
+        // enlace…) ni vista previa de enlaces.
+        disableLongPressContextMenuOnLinks: true,
+        allowsLinkPreview: false,
         contentBlockers: _blockersFor(s),
       );
 
@@ -112,7 +143,35 @@ class _WebViewScreenState extends State<WebViewScreen> {
 })();
 ''';
 
+  /// Impide sacar imágenes de la página: sin menú de mantener pulsado, sin
+  /// arrastrarlas y sin la hoja de Compartir de iOS (que permite "Guardar
+  /// imagen" en Fotos o Archivos).
+  static const _noSaveJs = '''
+(function () {
+  var css = '*{-webkit-touch-callout:none!important}' +
+            'img,video,picture{-webkit-user-drag:none!important}';
+  function addStyle() {
+    var s = document.createElement('style');
+    s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+  if (document.documentElement) addStyle();
+  else document.addEventListener('DOMContentLoaded', addStyle);
+  try {
+    Object.defineProperty(navigator, 'share', { value: undefined });
+    Object.defineProperty(navigator, 'canShare', { value: function () { return false; } });
+  } catch (_) {}
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, true);
+  document.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
+})();
+''';
+
   static List<UserScript> _scriptsFor(HiddenSite s) => [
+    UserScript(
+      source: _noSaveJs,
+      injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+      forMainFrameOnly: false,
+    ),
     if (s.blockMedia)
       UserScript(
         source: _stopMediaJs,
@@ -222,6 +281,7 @@ class _WebViewScreenState extends State<WebViewScreen> {
                     onProgressChanged: (c, p) =>
                         setState(() => _progress = p / 100),
                     onLoadStart: (c, url) => setState(() => _error = null),
+                    onLoadStop: (c, url) => _saveThrottled(),
                     // Abre las ventanas nuevas (target="_blank", popups) en
                     // la misma vista en lugar de descartarlas.
                     onCreateWindow: (c, action) async {
