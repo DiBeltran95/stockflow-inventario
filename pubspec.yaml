@@ -57,6 +57,12 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Plugins solo por CocoaPods: con Swift Package Manager a la vez,
+  # screen_protector metía su framework dos veces y Xcode fallaba
+  # ("Multiple commands produce ...ScreenPreventerKit.framework").
+  config:
+    enable-swift-package-manager: false
+
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

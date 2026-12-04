@@ -33,7 +33,9 @@ jobs:
           cache: true
 
       - name: Dependencias
-        run: flutter pub get
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
 
       - name: Preparar build de Flutter (sin compilar Xcode)
         run: flutter build ios --release --no-codesign --config-only
